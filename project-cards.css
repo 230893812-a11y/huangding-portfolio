@@ -1,0 +1,22 @@
+.project-showcase-grid .work-card{display:flex;flex-direction:column;gap:0;padding:0;overflow:hidden;background:var(--card);border:0;border-radius:12px;box-shadow:none;min-height:0;transform:none}
+.work-card::before,.work-card::after{display:none!important}
+.project-showcase-grid .work-card h3::after{display:none}
+.work-picture{height:260px;flex:none;overflow:hidden;background:#e9e9e1}
+.work-picture img{display:block;width:100%;height:100%;object-fit:contain}
+.project-portfolio-card .work-picture img{object-fit:contain;padding:12px}
+.work-document{padding:30px;display:flex;flex-direction:column;justify-content:center;gap:12px;background:#e3eae5;color:var(--ink)}
+.work-document span{font-size:12px;color:var(--muted)}
+.work-document strong{font-size:28px;line-height:1.4}
+.work-document p{margin:0!important;font-size:15px!important}
+.project-showcase-grid .work-copy{padding:26px 28px 8px}
+.project-showcase-grid .work-card h3{font-size:25px;line-height:1.35;margin:0 0 12px;letter-spacing:-.025em}
+.work-card .work-purpose{font-size:15px!important;line-height:1.8!important;margin:0 0 22px;color:var(--muted)}
+.work-card dl{margin:0;display:grid;gap:18px}
+.work-card dt{font-size:12px;font-weight:700;color:var(--ink);margin-bottom:5px}
+.work-card dd{margin:0;font-size:14px;line-height:1.8;color:var(--muted)}
+.project-showcase-grid .work-card .project-links{margin-top:auto;padding:24px 28px 28px;gap:22px}
+.work-source-note{font-size:11px;color:var(--muted)}
+.project-showcase-grid .work-card.project-flagship{display:grid;grid-template-columns:1.05fr 1fr}
+.work-card.project-flagship .work-picture{grid-row:span 2;height:480px;min-height:0}
+.project-showcase-grid .project-type-label,.project-showcase-grid .project-type-description{display:none}
+@media(max-width:800px){.project-showcase-grid .work-card.project-flagship{display:flex}.work-card.project-flagship .work-picture{height:270px;min-height:0}.work-picture{height:230px}.project-showcase-grid .work-copy{padding:22px 22px 8px}.project-showcase-grid .work-card .project-links{padding:22px}.project-showcase-grid .work-card h3{font-size:23px}}

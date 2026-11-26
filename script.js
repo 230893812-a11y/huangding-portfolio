@@ -482,7 +482,8 @@ if (projectGrid && !projectGrid.querySelector('.project-resume-audit-card')) {
   card.tabIndex = 0;
   card.setAttribute('role', 'link');
   card.setAttribute('aria-label', '打开简历压力测试助手项目说明');
-  card.innerHTML = `<span class="project-number">02</span><div class="project-visual resume-audit-visual" aria-hidden="true"><span class="resume-audit-line">LIVE / DEEPSEEK API</span><span class="resume-audit-grid"></span><b>STRUCTURE · EVIDENCE · MATCH</b></div><div><span class="project-status">在线分析 · CloudBase</span><h3>简历压力测试助手</h3><p>先检查简历里的表达和证据，再结合岗位 JD 找出需要补充的内容。</p><div class="project-proof compact-proof"><span><b>文件处理</b>浏览器先读取文件；点击分析后，页面才会发送提取出的文字。</span><span><b>分析方式</b>CloudBase 接口调用 DeepSeek，结果按结构、证据和岗位匹配分组展示。</span></div><div class="tech-row"><span>CloudBase</span><span>DeepSeek</span><span>Evidence</span></div></div><div class="project-links"><a class="project-primary-link" href="resume-audit/">体验在线分析 ↗</a><a href="works/resume-audit/">查看说明</a></div>`;
+  card.classList.add("work-card");
+  card.innerHTML = `<div class="work-picture"><img src="media/resume-card-20261126.webp?v=2" alt="简历与岗位匹配分析主题插画" loading="lazy" decoding="async"></div><div class="work-copy"><h3>简历压力测试助手</h3><p class="work-purpose">结合岗位 JD，检查简历表达与证据，找出需要补充的内容。</p><dl><div><dt>我负责什么</dt><dd>网页文件读取、分析接口接入，以及结构、证据和岗位匹配结果展示。</dd></div><div><dt>结果与状态</dt><dd>已接入 CloudBase 与 DeepSeek；点击分析后才发送提取文字，分析质量仍需结合实际简历验证。</dd></div></dl></div><div class="project-links"><a class="project-primary-link" href="resume-audit/">体验在线分析 ↗</a><a href="https://github.com/230893812-a11y/huangding-portfolio" target="_blank" rel="noreferrer">源码 ↗</a></div>`;
   projectGrid.insertBefore(card, projectGrid.querySelector('.project-battle-card'));
   card.addEventListener('click', (event) => {
     if (event.target.closest('a,button,input,select,textarea')) return;
