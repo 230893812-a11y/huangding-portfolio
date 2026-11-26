@@ -1,15 +1,18 @@
 /*
  * Licensed Phoenix model layer
  *
- * This file mounts the locally bundled NORBERTO-3D model. There is no
- * procedural or poster-based 2D Phoenix fallback. If WebGL/model loading is
- * unavailable, the stage stays empty and the surrounding status explains why.
+ * This file keeps the existing procedural PhoenixHero scene as a graceful
+ * fallback, while replacing it with the locally bundled NORBERTO-3D model
+ * when Three.js and the model loader are available.  It is deliberately a
+ * classic script so the static HTML page still works on GitHub Pages.
  */
 (function (global) {
   'use strict';
 
-  var MODEL_URL = 'phoenix/models/phoenix-bird-webp.glb';
-  var THREE_URL = 'phoenix/vendor/three.min.js';
+  var baseApi = { mount: function () { return Promise.resolve(null); }, cdn: { three: 'phoenix/vendor/three.min.js' } };
+  if (!baseApi || typeof baseApi.mount !== 'function') return;
+
+  var MODEL_URL = 'phoenix/models/phoenix-bird.glb';
   var LOADER_URL = 'phoenix/vendor/GLTFLoader.js';
   var dependencyPromise = null;
 
@@ -17,33 +20,8 @@
     return Math.max(min, Math.min(max, value));
   }
 
-  // 这块 3D 是作品集的门面，必须动起来。系统的「减少动效」偏好只影响
-  // 页面其余过渡（CSS 那边另有 media query），不再让凤凰停在静止帧上。
   function reducedMotion() {
-    return false;
-  }
-
-  function lowPowerDevice() {
-    var connection = global.navigator && global.navigator.connection;
-    var saveData = !!(connection && connection.saveData);
-    var memory = Number(global.navigator && global.navigator.deviceMemory) || 0;
-    var cores = Number(global.navigator && global.navigator.hardwareConcurrency) || 0;
-    return saveData || (memory > 0 && memory <= 2) || (cores > 0 && cores <= 2);
-  }
-
-  function unavailableApi(poster) {
-    return {
-      renderer: null,
-      isModel: false,
-      burst: function () {},
-      skipIntro: function () {},
-      pause: function () {},
-      resume: function () {},
-      isPaused: function () { return true; },
-      destroy: function () {
-        if (poster && poster.parentNode) poster.parentNode.removeChild(poster);
-      }
-    };
+    return !!(global.matchMedia && global.matchMedia('(prefers-reduced-motion: reduce)').matches);
   }
 
   function loadScript(src, ready) {
@@ -76,9 +54,12 @@
 
   function loadDependencies() {
     if (dependencyPromise) return dependencyPromise;
+    var threeUrl = baseApi.cdn && baseApi.cdn.three
+      ? baseApi.cdn.three
+      : 'https://cdn.jsdelivr.net/npm/three@0.140.0/build/three.min.js';
     dependencyPromise = (global.THREE
       ? Promise.resolve()
-      : loadScript(THREE_URL, function () { return !!global.THREE; }))
+      : loadScript(threeUrl, function () { return !!global.THREE; }))
       .then(function () {
         if (global.THREE && global.THREE.GLTFLoader) return null;
         return loadScript(LOADER_URL, function () {
@@ -90,31 +71,6 @@
         return global.THREE;
       });
     return dependencyPromise;
-  }
-
-  // three.min.js（约 600KB）和 GLTFLoader 下载完之后才开始下模型（约 1MB），
-  // 手机上等于串行下载 1.7MB，这就是凤凰迟迟不出现的原因。
-  // 这里先把模型字节流拉进缓存，等 three 就绪后直接 parse，两段并行。
-  var modelBufferPromise = null;
-  function prefetchModel(url) {
-    if (modelBufferPromise) return modelBufferPromise;
-    var target = url || MODEL_URL;
-    if (!global.fetch) {
-      modelBufferPromise = Promise.reject(new Error('无 fetch'));
-      return modelBufferPromise;
-    }
-    modelBufferPromise = global.fetch(target, { priority: 'low', credentials: 'same-origin' })
-      .then(function (response) {
-        if (!response || !response.ok) throw new Error('模型下载失败 ' + (response && response.status));
-        return response.arrayBuffer();
-      });
-    // 失败就退回原来的 loader.load，不影响可用性
-    modelBufferPromise.catch(function () { modelBufferPromise = null; });
-    return modelBufferPromise;
-  }
-
-  function readModelBuffer(url) {
-    return modelBufferPromise || prefetchModel(url);
   }
 
   function makeGlowTexture(THREE) {
@@ -137,7 +93,7 @@
     // Keep the particles as a supporting ember field.  A smaller mobile
     // budget leaves the licensed model, touch input and page scroll plenty of
     // headroom, while desktop still gets a visible halo of embers.
-    var count = mobile ? 36 : 120;
+    var count = mobile ? 64 : 220;
     var positions = new Float32Array(count * 3);
     var phases = new Float32Array(count);
     var speeds = new Float32Array(count);
@@ -169,13 +125,10 @@
   function createModelScene(host, options, THREE) {
     options = options || {};
     var mobile = !!(global.matchMedia && global.matchMedia('(max-width: 760px)').matches);
-    var reduced = reducedMotion();
+    var reduced = reducedMotion() && options.loadOnReducedMotion !== true;
     var width = Math.max(1, host.clientWidth || global.innerWidth);
     var height = Math.max(1, host.clientHeight || global.innerHeight);
-    // Desktop uses the display's native density up to a safe 2.5x ceiling.
-    // Phones get a sharper but still bounded 1.8x path. The former 1.05x
-    // ceiling blurred the model noticeably on high-density mobile screens.
-    var ratio = Math.min(global.devicePixelRatio || 1, mobile ? 1.8 : 2.5);
+    var ratio = Math.min(global.devicePixelRatio || 1, mobile ? 1.25 : 1.65);
     var scene = new THREE.Scene();
     var camera = new THREE.PerspectiveCamera(28, width / height, .1, 100);
     camera.position.set(0, .28, mobile ? 7.45 : 7.85);
@@ -206,20 +159,14 @@
     var keyLight = new THREE.PointLight(0xff8750, 3.55, 11, 2);
     keyLight.position.set(2.3, 2.8, 3.5);
     scene.add(keyLight);
-    var rimLight = new THREE.PointLight(0xffc08a, .9, 9, 2);
+    var rimLight = new THREE.PointLight(0x9bc1b2, 1.35, 9, 2);
     rimLight.position.set(-2.6, 1.2, -1.8);
     scene.add(rimLight);
-    // A soft front-left fill keeps the far wing readable after switching to
-    // the three-quarter camera angle. It is deliberately weaker than the key
-    // light so the feathers retain depth instead of becoming flat and white.
-    var wingFillLight = new THREE.DirectionalLight(0xffd2aa, 1.08);
-    wingFillLight.position.set(-3.2, 1.7, 4.2);
-    scene.add(wingFillLight);
 
     var root = new THREE.Group();
     // A slight desktop-left offset keeps the long tail away from the card's
     // right edge while leaving the bird centered on narrow screens.
-    root.position.set(mobile ? -.34 : -.38, mobile ? .1 : .18, 0);
+    root.position.set(mobile ? 0 : -.1, .18, 0);
     scene.add(root);
     var aura = new THREE.Sprite(new THREE.SpriteMaterial({
       map: makeGlowTexture(THREE),
@@ -257,7 +204,6 @@
     var action = null;
     var clipDuration = 0;
     var wingBones = [];
-    var WING_POSE_DISABLED = false; // 只做极小幅度跟随，不参与姿态塑形
     var introRaf = 0;
     var introTimer = 0;
     var introSkipped = false;
@@ -279,21 +225,17 @@
       pulse: 0
     };
     var clock = new THREE.Clock();
-    var inViewport = true;
-    var pageVisible = !document.hidden;
+    var visible = true;
     var paused = false;
     var destroyed = false;
     var raf = 0;
-    var lastRender = 0;
-    var pointerRaf = 0;
-    var pointerClientX = 0;
-    var pointerClientY = 0;
     var trigger = null;
     var scrollTarget = null;
     var scrollStart = null;
     var scrollDistance = 0;
 
-    // Keep a small native
+    // The procedural fallback owns its own ScrollTrigger instance, but it is
+    // removed as soon as the licensed GLB is ready.  Keep a small native
     // scroll driver here so the real model preserves the same "展翼 → 俯冲"
     // interaction even when GSAP is unavailable or still loading.
     function resolveScrollTarget() {
@@ -377,35 +319,22 @@
       }
     }
 
-    function clearWingPose() {
-      // Undo our previous additive pose BEFORE the mixer writes this frame.
-      wingBones.forEach(function (entry) {
-        entry.bone.rotation.x -= entry.lastX;
-        entry.bone.rotation.y -= entry.lastY;
-        entry.bone.rotation.z -= entry.lastZ;
-        entry.lastX = entry.lastY = entry.lastZ = 0;
-      });
-    }
-
     function applyWingPose(time) {
-      if (WING_POSE_DISABLED) return;
       if (!wingBones.length) return;
-      // Keep both wing planes separated in screen space. The source model is
-      // authored as a side-flying bird, so the original subtle offset allowed
-      // the far wing to disappear behind the torso for much of the animation.
-      // 叠加旋转会让翅膀平面穿过躯干（穿模）。模型自带动画本身已经够生动，
-      // 这里不再叠加开合角度，只保留极轻微的颤动。
-      var opening = 0;
-      var pulse = 0;
-      // 只叠一层低频、极小角度的跟随（约 1°），让翅膀不至于像刚体。
-      var flutter = reduced ? 0 : Math.sin(time * .0011) * (mobile ? .012 : .018);
-      var sway = reduced ? 0 : Math.sin(time * .0007 + 1.3) * (mobile ? .008 : .012);
+      var opening = clamp(state.wing, 0, 1.35) * (mobile ? .11 : .15);
+      var pulse = state.pulse * (mobile ? .09 : .13);
+      var flutter = reduced ? 0 : Math.sin(time * .0052) * (mobile ? .018 : .028);
       wingBones.forEach(function (entry) {
         var bone = entry.bone;
-        // The mixer has now supplied the clean authored pose.
+        // Remove the offset written on the previous frame.  The mixer has
+        // already applied the GLB track for this frame, so this preserves the
+        // authored animation instead of accumulating Euler rotations.
+        bone.rotation.x -= entry.lastX;
+        bone.rotation.y -= entry.lastY;
+        bone.rotation.z -= entry.lastZ;
         var weight = entry.weight;
-        var x = flutter * entry.side * weight;
-        var z = sway * entry.side * weight;
+        var x = -entry.side * (opening + pulse) * weight + flutter * entry.side * weight;
+        var z = entry.side * (opening * .48 + pulse * .72) * weight;
         bone.rotation.x += x;
         bone.rotation.z += z;
         entry.lastX = x;
@@ -426,14 +355,14 @@
       // footprint creates a safe margin for pointer movement on desktop.
       // Increase the current compact model by roughly 30% while keeping the
       // pointer-safe bounds introduced for desktop.
-      var targetDimension = mobile ? 2.7 : 2.82;
+      var targetDimension = mobile ? 2.44 : 2.59;
       modelScale = targetDimension / maxDimension;
       model.scale.setScalar(modelScale);
       model.position.set(-center.x * modelScale, -center.y * modelScale, -center.z * modelScale);
-      // Phones need a little more three-quarter view so the far (left) wing
-      // stays separated from the torso inside the narrow hero stage.
-      model.rotation.y = -0.78;
-      model.rotation.x = .16;
+      // The source model is a side-flying bird; a tiny yaw keeps the beak and
+      // layered tail readable from the hero camera without flattening depth.
+      model.rotation.y = -.65;
+      model.rotation.x = .04;
       model.traverse(function (object) {
         if (!object.isMesh) return;
         object.frustumCulled = false;
@@ -446,12 +375,6 @@
             material.emissive.set(0x2c0b08);
             material.emissiveIntensity = Math.max(Number(material.emissiveIntensity) || 0, .08);
           }
-          // Several feather surfaces in the source GLB are thin planes. With
-          // normal front-face culling, the far wing can vanish as it flaps or
-          // turns. Double-sided rendering keeps both wings present throughout
-          // the authored animation and the additive scroll pose.
-          material.side = THREE.DoubleSide;
-          material.needsUpdate = true;
           if ('roughness' in material && !material.map) material.roughness = Math.min(Number(material.roughness) || .6, .62);
         });
       });
@@ -511,16 +434,6 @@
       state.energy = clamp(1.1 - Math.hypot(x - .5, y - .48) * 1.55, .42, 1.2);
     }
 
-    function schedulePointerMove(event) {
-      pointerClientX = event.clientX;
-      pointerClientY = event.clientY;
-      if (pointerRaf) return;
-      pointerRaf = global.requestAnimationFrame(function () {
-        pointerRaf = 0;
-        pointerMove({ clientX: pointerClientX, clientY: pointerClientY });
-      });
-    }
-
     function pointerDown(event) {
       if (!options.clickable) return;
       var box = host.getBoundingClientRect();
@@ -541,7 +454,7 @@
       var idle = reduced ? 0 : Math.sin(time * .0013) * .025 + Math.sin(time * .00047 + 1.1) * .018;
       root.rotation.y = state.pointerX * (mobile ? .15 : .13) + idle + driftX * .18;
       root.rotation.x = -.06 + state.dive * (mobile ? .64 : .72) + state.pointerY * (mobile ? .075 : .06) + driftY * .12;
-      root.position.x = (mobile ? -.5 : -.38) + state.pointerX * (mobile ? .09 : .07) + driftX * .72;
+      root.position.x = (mobile ? 0 : -.1) + state.pointerX * (mobile ? .09 : .07) + driftX * .72;
       root.position.y = state.baseY + state.introY + state.pointerY * (mobile ? .09 : .07) + driftY;
       root.position.z = state.baseZ + state.introZ;
       if (state.pulse > 0) state.pulse = Math.max(0, state.pulse - dt * 2.1);
@@ -549,39 +462,23 @@
       var scale = 1.02 + breathing + state.pulse * .04;
       modelHolder.scale.setScalar(scale);
       particles.points.rotation.y += reduced ? 0 : dt * .16;
-      aura.material.opacity = .14 + state.energy * .1 + state.pulse * .08;
+      aura.material.opacity = .22 + state.energy * .15 + state.pulse * .12;
       aura.scale.set(4.05 + breathing * 4, 4.05 + breathing * 4, 1);
       halo.material.opacity = .16 + state.energy * .11;
-      particles.material.opacity = .32 + state.energy * .18;
+      particles.material.opacity = .44 + state.energy * .25;
       keyLight.intensity = 3.1 + state.energy * 1.5 + state.pulse * 1.1;
       if (action) syncWingAction();
-      clearWingPose();
       if (mixer && modelReady) mixer.update(dt);
       applyWingPose(time);
     }
 
     function render(time) {
-      // The callback has started, so the previously stored RAF id is no
-      // longer an active request. Clearing it lets resume/pageshow reliably
-      // restart rendering after a browser tab, sleep or WebGL interruption.
-      raf = 0;
       if (destroyed) return;
-      if (time && time - lastRender < 33) {
-        raf = global.requestAnimationFrame(render);
-        return;
-      }
-      lastRender = time;
-      if (inViewport && pageVisible && !paused) {
+      if (visible && !paused) {
         apply(time);
         renderer.render(scene, camera);
       }
-      if (inViewport && pageVisible && !paused) raf = global.requestAnimationFrame(render);
-    }
-
-    function restartRenderLoop() {
-      if (destroyed || raf || paused || !inViewport || !pageVisible) return;
-      clock.getDelta();
-      raf = global.requestAnimationFrame(render);
+      if (!reduced) raf = global.requestAnimationFrame(render);
     }
 
     function resize() {
@@ -589,13 +486,14 @@
       height = Math.max(1, host.clientHeight || global.innerHeight);
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
-      renderer.setPixelRatio(Math.min(global.devicePixelRatio || 1, mobile ? 1.8 : 2.5));
+      renderer.setPixelRatio(Math.min(global.devicePixelRatio || 1, mobile ? 1.25 : 1.65));
       renderer.setSize(width, height, false);
       scrollStart = null;
       scrollDistance = 0;
     }
 
-    global.addEventListener('pointermove', schedulePointerMove, { passive: true });
+    host.addEventListener('pointermove', pointerMove, { passive: true });
+    global.addEventListener('pointermove', pointerMove, { passive: true });
     global.addEventListener('pointerdown', pointerDown, { passive: true });
     global.addEventListener('resize', resize, { passive: true });
     if (!reduced) {
@@ -603,38 +501,11 @@
       trigger = { kill: function () { global.removeEventListener('scroll', updateScrollProgress); } };
     }
     var observer = global.IntersectionObserver ? new IntersectionObserver(function (entries) {
-      inViewport = !!entries[0] && entries[0].isIntersecting;
-      if (inViewport) restartRenderLoop();
+      visible = !!entries[0] && entries[0].isIntersecting;
     }, { threshold: .01, rootMargin: '160px 0px' }) : { observe: function () {}, disconnect: function () {} };
     observer.observe(host);
-    function onVisibility() {
-      pageVisible = !document.hidden;
-      if (pageVisible) {
-        if (raf) global.cancelAnimationFrame(raf);
-        raf = 0;
-        restartRenderLoop();
-      }
-    }
-    function onPageShow() {
-      pageVisible = true;
-      if (raf) global.cancelAnimationFrame(raf);
-      raf = 0;
-      restartRenderLoop();
-    }
-    function onContextLost(event) {
-      event.preventDefault();
-      if (raf) global.cancelAnimationFrame(raf);
-      raf = 0;
-    }
-    function onContextRestored() {
-      resize();
-      renderer.render(scene, camera);
-      restartRenderLoop();
-    }
+    function onVisibility() { visible = !document.hidden; }
     document.addEventListener('visibilitychange', onVisibility);
-    global.addEventListener('pageshow', onPageShow);
-    renderer.domElement.addEventListener('webglcontextlost', onContextLost, false);
-    renderer.domElement.addEventListener('webglcontextrestored', onContextRestored, false);
 
     var cleaned = false;
     function disposeScene() {
@@ -642,16 +513,13 @@
       cleaned = true;
       destroyed = true;
       if (raf) global.cancelAnimationFrame(raf);
-      if (pointerRaf) global.cancelAnimationFrame(pointerRaf);
       if (introRaf) global.cancelAnimationFrame(introRaf);
       if (introTimer) global.clearTimeout(introTimer);
       if (trigger && trigger.kill) trigger.kill();
       observer.disconnect();
       document.removeEventListener('visibilitychange', onVisibility);
-      global.removeEventListener('pointermove', schedulePointerMove);
-      global.removeEventListener('pageshow', onPageShow);
-      renderer.domElement.removeEventListener('webglcontextlost', onContextLost, false);
-      renderer.domElement.removeEventListener('webglcontextrestored', onContextRestored, false);
+      host.removeEventListener('pointermove', pointerMove);
+      global.removeEventListener('pointermove', pointerMove);
       global.removeEventListener('pointerdown', pointerDown);
       global.removeEventListener('resize', resize);
       global.removeEventListener('scroll', updateScrollProgress);
@@ -672,7 +540,7 @@
 
     var loader = new THREE.GLTFLoader();
     var modelPromise = new Promise(function (resolve, reject) {
-      function loaded(gltf) {
+      loader.load(options.modelUrl || MODEL_URL, function (gltf) {
         try {
           normalizeModel(gltf.scene);
           collectWingBones(gltf.scene);
@@ -693,25 +561,9 @@
           disposeScene();
           reject(error);
         }
-      }
-      function failed(error) {
+      }, undefined, function (error) {
         disposeScene();
         reject(error);
-      }
-      var modelUrl = options.modelUrl || MODEL_URL;
-      if (!global.fetch) {
-        loader.load(modelUrl, loaded, undefined, failed);
-        return;
-      }
-      // 预取到的字节直接 parse，省掉第二次网络往返
-      readModelBuffer(modelUrl).then(function (buffer) {
-        try {
-          loader.parse(buffer, '', loaded, failed);
-        } catch (error) {
-          loader.load(modelUrl, loaded, undefined, failed);
-        }
-      }).catch(function () {
-        loader.load(modelUrl, loaded, undefined, failed);
       });
     });
 
@@ -765,7 +617,7 @@
         resume: function () {
           paused = false;
           updateScrollProgress();
-          restartRenderLoop();
+          if (!reduced && !raf) render(global.performance ? global.performance.now() : Date.now());
         },
         isPaused: function () { return paused; },
         destroy: disposeScene
@@ -781,11 +633,13 @@
     host.classList.add('phoenix-stage');
     if (options.clickable) host.classList.add('phoenix-stage--clickable');
     var reduced = reducedMotion();
-    // Reduced-motion and genuinely constrained devices do not receive a 2D
-    // substitute. This keeps the visual promise explicit: this stage is 3D.
-    if ((reduced && options.loadOnReducedMotion !== true) || lowPowerDevice()) {
-      host.classList.add('phoenix-model-unavailable');
-      return Promise.resolve(unavailableApi(null));
+
+    // A reduced-motion visitor should get the reliable static poster
+    // immediately. Do not start loading a GLB or a second renderer that will
+    // be disabled by the accessibility preference anyway.
+    if (reduced && options.loadOnReducedMotion !== true) {
+      host.classList.add('phoenix-model-fallback');
+      return Promise.resolve(baseApi.mount(options)).catch(function () { return null; });
     }
 
     // Mark the page as soon as the model layer is requested.  The main page
@@ -793,26 +647,34 @@
     // simulation while the Phoenix scene is loading.
     global.__phoenixRequested = true;
 
+    // Load the model loader first, then start the original scene.  This
+    // ordering lets both scenes share one Three.js instance (and avoids a
+    // second WebGL context) while the licensed model downloads.
+    // Mount the lightweight poster first so a slow CDN or GLB download never
+    // leaves the hero stage empty. The licensed model replaces it when ready.
+    var fallbackPromise = Promise.resolve(baseApi.mount(options)).catch(function () { return null; });
     return loadDependencies().then(function (THREE) {
       return createModelScene(host, options, THREE).then(function (modelApi) {
-        host.classList.add('phoenix-model-ready');
-        return modelApi;
+        return fallbackPromise.then(function (fallbackApi) {
+          if (fallbackApi && fallbackApi.destroy) fallbackApi.destroy();
+          host.classList.add('phoenix-model-ready');
+          return modelApi;
+        });
       }).catch(function (error) {
         if (options.debug && global.console) console.warn('[PhoenixHero model]', error);
-        host.classList.add('phoenix-model-unavailable');
-        return unavailableApi(null);
+        host.classList.add('phoenix-model-fallback');
+        return fallbackPromise;
       });
     }).catch(function (error) {
       if (options.debug && global.console) console.warn('[PhoenixHero model]', error);
-      host.classList.add('phoenix-model-unavailable');
-      return unavailableApi(null);
+      host.classList.add('phoenix-model-fallback');
+      return Promise.resolve(baseApi.mount(options)).catch(function () { return null; });
     });
   }
 
   global.PhoenixHero = {
     mount: mount,
-    prefetchModel: prefetchModel,
-    cdn: { three: THREE_URL },
+    cdn: baseApi.cdn,
     model: {
       title: 'phoenix bird',
       author: 'NORBERTO-3D',
@@ -820,8 +682,4 @@
       license: 'CC BY 4.0'
     }
   };
-
-  // 脚本一解析完就开始拉模型（低优先级），不再等 window.load + 空闲回调。
-  // 省流量模式 / 老设备跳过，避免白下载。
-  if (!lowPowerDevice()) prefetchModel(MODEL_URL);
 }(window));

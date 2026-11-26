@@ -1,0 +1,14 @@
+/* Shared paper ground, with quiet landscape silhouettes behind the hero. */
+body:not(.dark) .hero-visual.phoenix-only{background:var(--paper);box-shadow:none}
+body:not(.dark) .hero-visual.phoenix-only::after{background:none}
+body:not(.dark) .hero-visual > .visual-grid{display:none}
+body:not(.dark) .hero-visual.phoenix-only .visual-note.note-bottom{color:var(--muted);text-shadow:none}
+body:not(.dark) .hero-visual.phoenix-only .visual-core{border-color:rgba(38,61,60,.12)}
+body:not(.dark) .fluid-canvas{visibility:hidden!important}
+body:not(.dark) .hero::before{display:none}
+body:not(.dark) .hero-flight{position:relative}
+body:not(.dark) .hero-flight::before{content:"";position:absolute;inset:-12% -22% -8% -22%;pointer-events:none;background:url("media/paper-landscape.svg") center bottom/100% auto no-repeat;opacity:.32;mask-image:linear-gradient(to bottom,transparent 35%,#000 60%,#000 78%,transparent 100%)}
+body:not(.dark) .hero-visual.phoenix-only{background:transparent}
+body:not(.dark) .hero-visual.phoenix-only .phoenix-flare{opacity:.12}
+body:not(.dark) .hero-visual.phoenix-only .ember{opacity:.3}
+@media(max-width:760px){body:not(.dark) .hero-flight::before{inset:0 -6%;opacity:.25}}

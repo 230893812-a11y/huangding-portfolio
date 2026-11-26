@@ -25,3 +25,7 @@
 运行时按需加载：
 
 - [Three.js](https://github.com/mrdoob/three.js)，MIT License
+
+## 2026-11-18 首屏修复
+
+保留原模型与贴图；网页端按骨架绑定姿态同步左右翼变形，扇翅独立循环，滚动仅控制整体姿态。透明海报由此模型渲染，沿用 NORBERTO-3D、Sketchfab 来源与 CC BY 4.0 署名。

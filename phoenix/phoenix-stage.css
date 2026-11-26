@@ -7,3 +7,10 @@
 .hero-visual > .phoenix-stage .phoenix-canvas{position:relative;z-index:3}
 @media (max-width:760px){.phoenix-stage{inset:0;opacity:.92}.hero-visual > .phoenix-stage{z-index:3}}
 @media (prefers-reduced-motion:reduce){.phoenix-stage,.phoenix-stage canvas{animation:none!important;transition:none!important}}
+
+/* Poster and WebGL share exactly the same rectangle. */
+.phoenix-stage .phoenix-poster,.phoenix-stage canvas{position:absolute;inset:0;width:100%;height:100%}
+.phoenix-stage .phoenix-poster{object-fit:contain;opacity:1;transition:opacity .35s ease;pointer-events:none}
+.phoenix-stage canvas{opacity:0;transition:opacity .35s ease}
+.phoenix-stage.phoenix-model-ready canvas{opacity:1}
+.phoenix-stage.phoenix-model-ready .phoenix-poster{opacity:0}
